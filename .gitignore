@@ -1,0 +1,33 @@
+# Virtual Environments
+venv/
+.venv/
+ENV/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment Secrets
+.env
+
+# Project Cache & Raw Data
+data/cache/
+data/latest_state.json
+data/paper_bot.log
+data/results/
+
+# Ignore large training Parquet datasets but KEEP scaler.pkl and feature_meta.json
+data/features/*.parquet
+
+# Local Execution State
+execution/paper_trades.csv
+execution/paper_state.json
+
+# IDE / Editor Settings
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BTC Multi-Horizon Control Dashboard</title>
+    <!-- Google Fonts: Outfit & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- TradingView Lightweight Charts CDN -->
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <!-- Tailwind CSS v3 CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bgbase: '#09090b',
+                        bgsurface: '#121214',
+                        bgcard: '#18181b',
+                        border_muted: '#27272a',
+                        border_active: '#3f3f46',
+                        color_long: '#10b981',
+                        color_short: '#ef4444',
+                        color_neutral: '#a1a1aa',
+                        color_accent: '#6366f1',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+    </style>
+</head>
+<body class="bg-bgbase text-neutral-100 font-sans min-h-screen flex flex-col antialiased">
+
+    <!-- Glassmorphic Header -->
+    <header class="sticky top-0 z-50 bg-bgsurface/85 backdrop-blur-md border-b border-border_muted px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></div>
+            <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-white via-zinc-300 to-zinc-500 bg-clip-text text-transparent">
+                BTC MULTI-HORIZON TRADING ENGINE
+            </h1>
+            <span class="text-xs font-mono px-2 py-0.5 bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 rounded-md">V2.0.0</span>
+        </div>
+        
+        <div class="flex flex-wrap items-center gap-4 text-xs font-mono">
+            <!-- WebSocket status -->
+            <div class="flex items-center gap-2 bg-bgcard border border-border_muted px-3 py-1.5 rounded-lg">
+                <span id="ws-status" class="h-2 w-2 rounded-full bg-zinc-500 shadow-[0_0_8px_rgba(113,113,122,0.5)]"></span>
+                <span id="ws-status-text" class="text-zinc-400 uppercase">WS Connecting</span>
+            </div>
+
+            <!-- Data source -->
+            <div class="flex items-center gap-1.5 bg-bgcard border border-border_muted px-3 py-1.5 rounded-lg">
+                <span class="text-zinc-500">SRC:</span>
+                <span id="source-badge" class="text-zinc-300 font-bold uppercase">MOCK</span>
+            </div>
+
+            <!-- Latency -->
+            <div class="flex items-center gap-1.5 bg-bgcard border border-border_muted px-3 py-1.5 rounded-lg">
+                <span class="text-zinc-500">LATENCY:</span>
+                <span id="latency-val" class="text-emerald-400 font-bold">0 ms</span>
+            </div>
+
+            <!-- Autotrade Script Activation Switch -->
+            <div class="flex items-center gap-3 bg-bgcard border border-border_muted px-4 py-1.5 rounded-lg">
+                <div class="flex items-center gap-1.5">
+                    <span id="autotrade-pulse" class="h-2.5 w-2.5 rounded-full bg-zinc-600"></span>
+                    <span class="text-zinc-400 font-semibold tracking-wider text-[10px]">AUTOTRADE:</span>
+                    <span id="autotrade-status-text" class="text-zinc-400 font-bold text-[10px]">INACTIVE</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer select-none">
+                    <input type="checkbox" id="autotrade-toggle" class="sr-only peer">
+                    <div class="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500/20 peer-checked:after:bg-emerald-400 peer-checked:after:border-emerald-300"></div>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Grid Content -->
+    <main class="flex-grow p-6 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Left & Center: Chart & Ribbon Section (2 Columns width on desktop) -->
+        <section class="lg:col-span-2 flex flex-col gap-6">
+            
+            <!-- Ensemble Convictions & Horizons Prediction Ribbon -->
+            <div class="bg-gradient-to-r from-bgcard/80 to-bgsurface/80 border border-border_muted rounded-xl p-5 shadow-lg flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <span class="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest block mb-1">Ensemble Composite</span>
+                        <div id="composite-badge" class="px-4 py-1.5 rounded-lg border text-sm font-bold tracking-wide uppercase bg-zinc-500/10 border-zinc-500/30 text-zinc-400 text-center">
+                            NEUTRAL
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest block mb-1">BTC Volatility (1h)</span>
+                        <div id="vol-display-val" class="font-mono text-sm font-bold text-zinc-300">
+                            0.00%
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Horizons Grid -->
+                <div class="flex-grow flex flex-wrap items-center justify-end gap-3 text-center">
+                    <div class="bg-bgbase/40 border border-border_muted rounded-lg px-3 py-2 min-w-[90px]">
+                        <span class="text-[9px] font-bold text-zinc-500 uppercase">5m Horizon</span>
+                        <span id="ribbon-5m" class="block font-mono text-sm font-bold mt-0.5 text-zinc-400">-</span>
+                    </div>
+                    <span class="text-zinc-600 font-bold hidden md:inline">→</span>
+                    <div class="bg-bgbase/40 border border-border_muted rounded-lg px-3 py-2 min-w-[90px]">
+                        <span class="text-[9px] font-bold text-zinc-500 uppercase">15m Horizon</span>
+                        <span id="ribbon-15m" class="block font-mono text-sm font-bold mt-0.5 text-zinc-400">-</span>
+                    </div>
+                    <span class="text-zinc-600 font-bold hidden md:inline">→</span>
+                    <div class="bg-bgbase/40 border border-border_muted rounded-lg px-3 py-2 min-w-[90px]">
+                        <span class="text-[9px] font-bold text-zinc-500 uppercase">1h Horizon</span>
+                        <span id="ribbon-1h" class="block font-mono text-sm font-bold mt-0.5 text-zinc-400">-</span>
+                    </div>
+                    <span class="text-zinc-600 font-bold hidden md:inline">→</span>
+                    <div class="bg-bgbase/40 border border-border_muted rounded-lg px-3 py-2 min-w-[90px]">
+                        <span class="text-[9px] font-bold text-zinc-500 uppercase">4h Horizon</span>
+                        <span id="ribbon-4h" class="block font-mono text-sm font-bold mt-0.5 text-zinc-400">-</span>
+                    </div>
+                    <span class="text-zinc-600 font-bold hidden md:inline">→</span>
+                    <div class="bg-bgbase/40 border border-border_muted rounded-lg px-3 py-2 min-w-[90px]">
+                        <span class="text-[9px] font-bold text-zinc-500 uppercase">24h Horizon</span>
+                        <span id="ribbon-24h" class="block font-mono text-sm font-bold mt-0.5 text-zinc-400">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TradingView Candlestick Chart Pane -->
+            <div class="bg-bgsurface border border-border_muted rounded-xl p-5 shadow-lg flex flex-col gap-4 min-h-[580px]">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-md font-bold text-zinc-200">LOB Microstructure & Predictive Chart</h2>
+                        <p class="text-xs text-zinc-500">Live orderbook aggregated history with target prediction bounds</p>
+                    </div>
+                    
+                    <div class="flex items-center gap-4">
+                        <!-- Live Price Display -->
+                        <div id="chart-live-price" class="text-xl font-bold font-mono text-zinc-200">$0.00</div>
+                        
+                        <!-- Timeframe Selection Tabs -->
+                        <div class="flex bg-bgbase p-1 border border-border_muted rounded-lg text-xs font-semibold">
+                            <button data-timeframe="5m" class="tf-btn px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">5m</button>
+                            <button data-timeframe="15m" class="tf-btn px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">15m</button>
+                            <button data-timeframe="1h" class="tf-btn px-3 py-1 rounded-md bg-indigo-500 text-white transition">1h</button>
+                            <button data-timeframe="4h" class="tf-btn px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">4h</button>
+                            <button data-timeframe="24h" class="tf-btn px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">24h</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lightweight Chart Mount point -->
+                <div id="chart-mount" class="flex-grow w-full h-[450px] bg-bgbase/30 border border-border_muted rounded-lg overflow-hidden relative">
+                    <!-- Loading indicator overlay -->
+                    <div id="chart-loader" class="absolute inset-0 bg-bgbase/90 flex flex-col justify-center items-center gap-3 z-10">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                        <span class="text-xs text-zinc-500 uppercase tracking-widest font-mono">Fetching candle history...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Side: Alerts Sidebar & Portfolio Console -->
+        <section class="flex flex-col gap-6">
+
+            <!-- Real-Time Statistical Anomalies Panel -->
+            <div class="bg-bgsurface border border-border_muted rounded-xl p-5 shadow-lg flex flex-col gap-4 h-[350px]">
+                <div class="flex justify-between items-center border-b border-border_muted pb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
+                            Real-Time Whale & LOB Alerts
+                        </h2>
+                        <p class="text-[10px] text-zinc-500">Live &gt;2σ statistical on-chain outliers & forecast setups</p>
+                    </div>
+                    <span id="alerts-count" class="text-xs font-mono px-2 py-0.5 bg-zinc-800 text-zinc-400 rounded-md">0</span>
+                </div>
+
+                <!-- Alerts List -->
+                <div id="alerts-container" class="flex-grow overflow-y-auto space-y-3 pr-1 text-xs">
+                    <!-- Placeholder when no alerts exist -->
+                    <div id="no-alerts-placeholder" class="h-full flex flex-col justify-center items-center text-center text-zinc-600 gap-2 py-8">
+                        <svg class="w-8 h-8 opacity-40 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                        <span class="font-mono text-[10px] uppercase tracking-widest">Listening for anomalous signals...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Portfolio & Ledger Console -->
+            <div class="bg-bgsurface border border-border_muted rounded-xl p-5 shadow-lg flex flex-col gap-4">
+                <h2 class="text-sm font-bold text-zinc-200 uppercase tracking-wider border-b border-border_muted pb-3">
+                    Portfolio & Execution Monitor
+                </h2>
+
+                <!-- Equity / PnL Grid -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-bgbase border border-border_muted rounded-lg p-3">
+                        <span class="text-[9px] text-zinc-500 uppercase block font-semibold">Equity Balance</span>
+                        <span id="equity-val" class="font-mono font-bold text-md text-zinc-200">$10,000.00</span>
+                    </div>
+                    <div class="bg-bgbase border border-border_muted rounded-lg p-3">
+                        <span class="text-[9px] text-zinc-500 uppercase block font-semibold">Realized P&L</span>
+                        <span id="realized-val" class="font-mono font-bold text-md text-zinc-400">+$0.00</span>
+                    </div>
+                </div>
+
+                <!-- Position Monitor Card -->
+                <div class="bg-bgbase/40 border border-border_muted rounded-lg p-4 flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-semibold text-zinc-400 uppercase text-[10px]">Active Position</span>
+                        <span id="pos-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-zinc-800 text-zinc-400 border border-border_muted uppercase">NONE</span>
+                    </div>
+                    
+                    <div id="pos-pnl" class="font-mono font-bold text-xl text-center text-zinc-400 py-1">$0.00</div>
+                    
+                    <div class="grid grid-cols-2 gap-2 text-[11px] font-mono border-t border-border_muted pt-2.5">
+                        <div class="flex justify-between text-zinc-500">
+                            <span>Entry Price:</span>
+                            <span id="pos-entry-price" class="text-zinc-300">-</span>
+                        </div>
+                        <div class="flex justify-between text-zinc-500">
+                            <span>Position Size:</span>
+                            <span id="pos-size" class="text-zinc-300">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-buy" class="py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-bgbase font-bold text-xs shadow-md shadow-emerald-500/10 active:scale-95 transition-all">
+                        BUY LONG
+                    </button>
+                    <button id="btn-sell" class="py-2.5 rounded-lg bg-color_short hover:bg-red-400 text-white font-bold text-xs shadow-md shadow-red-500/10 active:scale-95 transition-all">
+                        SELL SHORT
+                    </button>
+                    <button id="btn-close" class="hidden col-span-2 py-2.5 rounded-lg border border-red-500/50 hover:bg-red-500/10 text-red-400 font-bold text-xs transition-all">
+                        CLOSE ACTIVE POSITION
+                    </button>
+                </div>
+
+                <!-- Mini Trade Ledger -->
+                <div class="flex flex-col gap-2">
+                    <span class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Execution Ledger (Last 5)</span>
+                    <div class="border border-border_muted rounded-lg overflow-hidden bg-bgbase/20 max-h-[160px] overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-bgbase text-zinc-500 text-[10px] border-b border-border_muted">
+                                    <th class="p-2 font-bold uppercase">Side</th>
+                                    <th class="p-2 font-bold uppercase">Exit Price</th>
+                                    <th class="p-2 font-bold uppercase text-right">Net P&L</th>
+                                </tr>
+                            </thead>
+                            <tbody id="trade-log-body">
+                                <tr>
+                                    <td colspan="3" class="p-4 text-center text-zinc-600 font-mono text-[10px]">No closed trades</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-border_muted px-6 py-4 bg-bgsurface/50 text-center text-zinc-600 text-xs font-mono">
+        © 2026 BTC Predictive System Inc. Running in high-frequency low-latency feedback loop (<40ms).
+    </footer>
+
+    <!-- Script Implementation -->
+    <script>
+        // System Config & Global state
+        const isLocalFileOrDevServer = window.location.port !== '8000' || window.location.protocol === 'file:';
+        const apiHost = isLocalFileOrDevServer ? 'localhost:8000' : window.location.host;
+        const apiBaseUrl = (window.location.protocol === 'https:' ? 'https://' : 'http://') + apiHost;
+        const wsUri = (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + apiHost + '/api/v1/ws/dashboard';
+        let socket = null;
+        let selectedTimeframe = '1h';
+        let lastPrice = 0;
+        let currentCandle = null;
+        let activePosition = null;
+        let closedTrades = [];
+        let realizedPnl = 0;
+        let initialEquity = 10000;
+        let currentVolatility = 0;
+        let currentPredictions = {};
+        
+        let upperLine = null;
+        let lowerLine = null;
+
+        // UI references
+        const wsStatus = document.getElementById('ws-status');
+        const wsStatusText = document.getElementById('ws-status-text');
+        const sourceBadge = document.getElementById('source-badge');
+        const latencyVal = document.getElementById('latency-val');
+        const autotradeToggle = document.getElementById('autotrade-toggle');
+        const autotradePulse = document.getElementById('autotrade-pulse');
+        const autotradeStatusText = document.getElementById('autotrade-status-text');
+        const compositeBadge = document.getElementById('composite-badge');
+        const volDisplayVal = document.getElementById('vol-display-val');
+
+        // Predictions
+        const ribbon5m = document.getElementById('ribbon-5m');
+        const ribbon15m = document.getElementById('ribbon-15m');
+        const ribbon1h = document.getElementById('ribbon-1h');
+        const ribbon4h = document.getElementById('ribbon-4h');
+        const ribbon24h = document.getElementById('ribbon-24h');
+
+        // Chart Price and loader
+        const chartLivePrice = document.getElementById('chart-live-price');
+        const chartLoader = document.getElementById('chart-loader');
+
+        // Portfolio Dashboard
+        const equityVal = document.getElementById('equity-val');
+        const realizedVal = document.getElementById('realized-val');
+        const posBadge = document.getElementById('pos-badge');
+        const posPnl = document.getElementById('pos-pnl');
+        const posEntryPrice = document.getElementById('pos-entry-price');
+        const posSize = document.getElementById('pos-size');
+        const btnBuy = document.getElementById('btn-buy');
+        const btnSell = document.getElementById('btn-sell');
+        const btnClose = document.getElementById('btn-close');
+        const tradeLogBody = document.getElementById('trade-log-body');
+        const alertsContainer = document.getElementById('alerts-container');
+        const alertsCount = document.getElementById('alerts-count');
+        const noAlertsPlaceholder = document.getElementById('no-alerts-placeholder');
+
+        // ── Lightweight Charts Configuration ──
+        const chartMount = document.getElementById('chart-mount');
+        const chart = LightweightCharts.createChart(chartMount, {
+            layout: {
+                background: { type: 'solid', color: '#09090b' },
+                textColor: '#a1a1aa',
+                fontFamily: 'Outfit, sans-serif',
+            },
+            grid: {
+                vertLines: { color: 'rgba(39,39,42,0.15)' },
+                horzLines: { color: 'rgba(39,39,42,0.15)' },
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+                vertLine: {
+                    color: '#6366f1',
+                    width: 1,
+                    style: 3, // dashed
+                },
+                horzLine: {
+                    color: '#6366f1',
+                    width: 1,
+                    style: 3, // dashed
+                }
+            },
+            timeScale: {
+                borderColor: '#27272a',
+                timeVisible: true,
+                secondsVisible: false,
+            },
+            rightPriceScale: {
+                borderColor: '#27272a',
+            }
+        });
+
+        const candlestickSeries = chart.addCandlestickSeries({
+            upColor: '#10b981',
+            downColor: '#ef4444',
+            borderUpColor: '#10b981',
+            borderDownColor: '#ef4444',
+            wickUpColor: '#10b981',
+            wickDownColor: '#ef4444',
+        });
+
+        // Resize handler
+        const resizeObserver = new ResizeObserver(entries => {
+            if (entries.length === 0 || !entries[0]) return;
+            const { width, height } = entries[0].contentRect;
+            chart.resize(width, height);
+        });
+        resizeObserver.observe(chartMount);
+
+        // ── Fetch Historical Candles ──
+        async function loadHistoricalCandles(tf) {
+            chartLoader.classList.remove('hidden');
+            try {
+                const response = await fetch(`${apiBaseUrl}/api/v1/candles?timeframe=${tf}`);
+                if (!response.ok) throw new Error('Backend candle fetch failed');
+                const candles = await response.json();
+                
+                // Format: [{time: unix_s, open, high, low, close, volume}]
+                candlestickSeries.setData(candles);
+                
+                if (candles.length > 0) {
+                    const lastC = candles[candles.length - 1];
+                    currentCandle = { ...lastC };
+                    updatePriceDisplay(lastC.close);
+                }
+            } catch (err) {
+                console.error("Candle fetching failed:", err);
+            } finally {
+                chartLoader.classList.add('hidden');
+            }
+        }
+
+        // ── Plot Target Overlay Price Lines ──
+        function drawTargetOverlayLines(price, timeframe) {
+            if (upperLine) {
+                candlestickSeries.removePriceLine(upperLine);
+                upperLine = null;
+            }
+            if (lowerLine) {
+                candlestickSeries.removePriceLine(lowerLine);
+                lowerLine = null;
+            }
+
+            const pred = currentPredictions[timeframe];
+            if (!pred || !currentVolatility) return;
+
+            const y_t_k = pred.expected_return_pct / 100.0;
+            const upperTargetPrice = price * Math.exp(y_t_k + 1.5 * currentVolatility);
+            const lowerTargetPrice = price * Math.exp(y_t_k - 1.5 * currentVolatility);
+
+            upperLine = candlestickSeries.createPriceLine({
+                price: upperTargetPrice,
+                color: '#10b981',
+                lineWidth: 1.5,
+                lineStyle: 1, // Dashed
+                axisLabelVisible: true,
+                title: `Upper target (+1.5 Vol)`,
+            });
+
+            lowerLine = candlestickSeries.createPriceLine({
+                price: lowerTargetPrice,
+                color: '#ef4444',
+                lineWidth: 1.5,
+                lineStyle: 1, // Dashed
+                axisLabelVisible: true,
+                title: `Lower target (-1.5 Vol)`,
+            });
+        }
+
+        // Update live price visual panels
+        function updatePriceDisplay(price) {
+            lastPrice = price;
+            const formatted = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price);
+            chartLivePrice.textContent = formatted;
+            
+            // Recalculate overlays
+            drawTargetOverlayLines(price, selectedTimeframe);
+
+            // Floating PnL
+            updateFloatingPnL();
+        }
+
+        function updateFloatingPnL() {
+            if (!activePosition) {
+                posPnl.textContent = '$0.00';
+                posPnl.className = 'font-mono font-bold text-xl text-center text-zinc-400 py-1';
+                return;
+            }
+
+            const entryPrice = activePosition.entry_price;
+            const qty = activePosition.btc_qty;
+            const size = activePosition.size_usd;
+
+            let pnl = 0;
+            if (activePosition.side === 'LONG') {
+                pnl = (lastPrice - entryPrice) * qty;
+            } else {
+                pnl = (entryPrice - lastPrice) * qty;
+            }
+
+            const sign = pnl >= 0 ? '+' : '';
+            const pct = (pnl / size) * 100.0;
+            const formatted = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', signDisplay: 'always' }).format(pnl);
+            
+            posPnl.textContent = `${formatted} (${sign}${pct.toFixed(2)}%)`;
+            posPnl.className = `font-mono font-bold text-xl text-center py-1 ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            // Update live equity calculation
+            const currentEquity = initialEquity + realizedPnl + pnl;
+            equityVal.textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(currentEquity);
+        }
+
+        // Render predictions inside timeline
+        function renderPredictionsRibbon(predictions) {
+            currentPredictions = predictions || {};
+            const keys = ['5m', '15m', '1h', '4h', '24h'];
+            const elements = {
+                '5m': ribbon5m,
+                '15m': ribbon15m,
+                '1h': ribbon1h,
+                '4h': ribbon4h,
+                '24h': ribbon24h
+            };
+
+            keys.forEach(k => {
+                const pred = currentPredictions[k];
+                const el = elements[k];
+                if (!pred || !el) return;
+
+                const pct = pred.expected_return_pct;
+                const sign = pct > 0 ? '+' : '';
+                const dirColor = pred.direction === 'LONG' ? 'text-emerald-400' : (pred.direction === 'SHORT' ? 'text-rose-400' : 'text-zinc-500');
+                const caret = pred.direction === 'LONG' ? '▲' : (pred.direction === 'SHORT' ? '▼' : '■');
+
+                el.innerHTML = `
+                    <span class="${dirColor} font-bold">${caret} ${pred.direction}</span>
+                    <span class="block text-[10px] text-zinc-500 font-mono">${sign}${pct.toFixed(3)}%</span>
+                `;
+            });
+
+            if (lastPrice > 0) {
+                drawTargetOverlayLines(lastPrice, selectedTimeframe);
+            }
+        }
+
+        // Render Sidebar alerts
+        const currentAlertKeys = new Set();
+        function processWebSocketAlerts(alerts) {
+            if (!alerts || alerts.length === 0) return;
+            
+            noAlertsPlaceholder.classList.add('hidden');
+
+            alerts.forEach(alert => {
+                const alertKey = `${alert.type}-${alert.feature}-${alert.value}`;
+                if (currentAlertKeys.has(alertKey)) return; // duplicate prevention
+                currentAlertKeys.add(alertKey);
+
+                // Create alert element
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-lg border bg-bgbase/40 border-border_muted flex flex-col gap-2 transition-all hover:border-border_active duration-300`;
+                
+                const sign = alert.value >= 0 ? '+' : '';
+                const typeColor = alert.direction === 'LONG' ? 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5' : 'text-rose-400 border-red-500/20 bg-red-500/5';
+                const typeBadge = `<span class="px-2 py-0.5 rounded border ${typeColor} font-bold text-[9px] uppercase">${alert.type}</span>`;
+                const deviationBadge = `<span class="font-mono text-zinc-400 text-[10px]">${sign}${alert.value}σ</span>`;
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        ${typeBadge}
+                        ${deviationBadge}
+                    </div>
+                    <p class="text-zinc-300 font-mono text-[11px] leading-relaxed">${alert.message}</p>
+                    
+                    <!-- AI Forecast Card -->
+                    <div class="bg-bgcard/70 border border-border_muted/80 rounded-md p-2.5 mt-1 flex flex-col gap-1.5">
+                        <div class="flex justify-between items-center text-[10px] text-zinc-500 uppercase font-bold tracking-wider">
+                            <span>AI Forecast Strategy</span>
+                            <span class="${alert.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}">${alert.direction} Zone</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1 text-center font-mono text-[10px]">
+                            <div class="bg-bgbase/50 p-1 border border-border_muted rounded">
+                                <span class="text-zinc-500 text-[8px] uppercase block">Entry</span>
+                                <span class="text-zinc-200 font-bold">$${alert.setup.entry.toLocaleString()}</span>
+                            </div>
+                            <div class="bg-bgbase/50 p-1 border border-border_muted rounded">
+                                <span class="text-emerald-500 text-[8px] uppercase block">Target TP</span>
+                                <span class="text-emerald-400 font-bold">$${alert.setup.tp.toLocaleString()}</span>
+                            </div>
+                            <div class="bg-bgbase/50 p-1 border border-border_muted rounded">
+                                <span class="text-rose-500 text-[8px] uppercase block">Stop SL</span>
+                                <span class="text-rose-400 font-bold">$${alert.setup.sl.toLocaleString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                alertsContainer.insertBefore(card, alertsContainer.firstChild);
+
+                // limit to 15 alerts in DOM
+                if (alertsContainer.children.length > 15) {
+                    alertsContainer.removeChild(alertsContainer.lastChild);
+                }
+            });
+
+            alertsCount.textContent = currentAlertKeys.size;
+        }
+
+        // Render Portfolio / Position UI
+        function updatePortfolioConsole(paperState) {
+            if (!paperState) return;
+
+            initialEquity = paperState.initial_equity || 10000;
+            realizedPnl = paperState.realized_pnl || 0;
+
+            realizedVal.textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', signDisplay: 'always' }).format(realizedPnl);
+            realizedVal.className = `font-mono font-bold text-md ${realizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            // Check toggle state from paperState
+            const botActive = !!paperState.bot_active;
+            updateAutotradeVisualState(botActive);
+
+            activePosition = paperState.active_position;
+            if (activePosition) {
+                posBadge.textContent = activePosition.side;
+                posBadge.className = `px-2 py-0.5 text-[10px] font-bold rounded-md uppercase ${activePosition.side === 'LONG' ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400' : 'bg-red-500/10 border border-red-500/30 text-rose-400'}`;
+                
+                posEntryPrice.textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(activePosition.entry_price);
+                posSize.textContent = `$${activePosition.size_usd.toFixed(0)} (${activePosition.btc_qty.toFixed(5)} BTC)`;
+
+                btnBuy.classList.add('hidden');
+                btnSell.classList.add('hidden');
+                btnClose.classList.remove('hidden');
+            } else {
+                posBadge.textContent = 'NONE';
+                posBadge.className = 'px-2 py-0.5 text-[10px] font-bold rounded-md bg-zinc-800 text-zinc-400 border border-border_muted uppercase';
+                posEntryPrice.textContent = '-';
+                posSize.textContent = '-';
+                posPnl.textContent = '$0.00';
+                posPnl.className = 'font-mono font-bold text-xl text-center text-zinc-400 py-1';
+
+                btnBuy.classList.remove('hidden');
+                btnSell.classList.remove('hidden');
+                btnClose.classList.add('hidden');
+
+                equityVal.textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(initialEquity + realizedPnl);
+            }
+
+            // Ledger
+            closedTrades = paperState.closed_trades || [];
+            if (closedTrades.length === 0) {
+                tradeLogBody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-zinc-600 font-mono text-[10px]">No closed trades</td></tr>`;
+            } else {
+                const rows = [...closedTrades].reverse().slice(0, 5).map(t => {
+                    const sideColor = t.side === 'LONG' ? 'text-emerald-400' : 'text-rose-400';
+                    const pnlColor = t.net_pnl_usd >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
+                    const sign = t.net_pnl_usd >= 0 ? '+' : '';
+                    return `
+                        <tr class="border-b border-border_muted/30 hover:bg-zinc-800/20 transition">
+                            <td class="p-2 font-mono ${sideColor}">${t.side}</td>
+                            <td class="p-2 font-mono text-zinc-400">$${t.exit_price.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})}</td>
+                            <td class="p-2 font-mono text-right ${pnlColor}">${sign}$${t.net_pnl_usd.toFixed(1)} (${sign}${t.net_pnl_pct.toFixed(2)}%)</td>
+                        </tr>
+                    `;
+                }).join('');
+                tradeLogBody.innerHTML = rows;
+            }
+
+            updateFloatingPnL();
+        }
+
+        // Live visual representation of autotrade status
+        function updateAutotradeVisualState(active) {
+            autotradeToggle.checked = active;
+            if (active) {
+                autotradePulse.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_#10b981]';
+                autotradeStatusText.textContent = 'ACTIVE';
+                autotradeStatusText.className = 'text-emerald-400 font-bold text-[10px]';
+            } else {
+                autotradePulse.className = 'h-2.5 w-2.5 rounded-full bg-zinc-600';
+                autotradeStatusText.textContent = 'INACTIVE';
+                autotradeStatusText.className = 'text-zinc-400 font-bold text-[10px]';
+            }
+        }
+
+        // WebSocket Connection Loop
+        function initWebSocket() {
+            socket = new WebSocket(wsUri);
+
+            socket.onopen = () => {
+                wsStatus.className = 'h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]';
+                wsStatusText.textContent = 'WS Live';
+                wsStatusText.className = 'text-emerald-400 uppercase font-semibold';
+            };
+
+            socket.onmessage = (event) => {
+                const payload = JSON.parse(event.data);
+                
+                if (payload.type === 'initial_state' || payload.type === 'state_update') {
+                    const signalData = payload.signal_data;
+                    const paperTrading = payload.paper_trading;
+
+                    if (signalData && Object.keys(signalData).length > 0) {
+                        const price = signalData.current_price;
+                        updatePriceDisplay(price);
+                        
+                        sourceBadge.textContent = signalData.data_source;
+                        sourceBadge.className = `font-bold uppercase ${signalData.data_source === 'redis' ? 'text-indigo-400' : (signalData.data_source === 'file' ? 'text-zinc-400' : 'text-amber-400')}`;
+                        
+                        latencyVal.textContent = `${signalData.inference_ms.toFixed(0)} ms`;
+                        
+                        // Composite Conviction Badge
+                        const comp = signalData.composite_signal;
+                        compositeBadge.textContent = comp.replace('_', ' ');
+                        
+                        let compColor = 'bg-zinc-500/10 border-zinc-500/30 text-zinc-400';
+                        if (comp.startsWith('STRONG_LONG') || comp === 'LONG') {
+                            compColor = 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 animate-pulse';
+                        } else if (comp.startsWith('STRONG_SHORT') || comp === 'SHORT') {
+                            compColor = 'bg-rose-500/10 border-rose-500/30 text-rose-400 animate-pulse';
+                        }
+                        compositeBadge.className = `px-4 py-1.5 rounded-lg border text-sm font-bold tracking-wide uppercase ${compColor} text-center`;
+                        
+                        // Volatility display
+                        currentVolatility = signalData.volatility_1h;
+                        volDisplayVal.textContent = `${(currentVolatility * 100.0).toFixed(4)}%`;
+
+                        // Alerts processing
+                        processWebSocketAlerts(signalData.alerts);
+
+                        // Predictions ribbon
+                        renderPredictionsRibbon(signalData.predictions);
+
+                        // Live aggregate candles update
+                        const timeframeMinutes = {
+                            "5m": 5,
+                            "15m": 15,
+                            "1h": 60,
+                            "4h": 240,
+                            "24h": 1440
+                        }[selectedTimeframe] || 60;
+                        
+                        const candleTime = Math.floor(new Date(signalData.timestamp).getTime() / (timeframeMinutes * 60000)) * (timeframeMinutes * 60);
+
+                        if (!currentCandle || currentCandle.time !== candleTime) {
+                            currentCandle = {
+                                time: candleTime,
+                                open: price,
+                                high: price,
+                                low: price,
+                                close: price
+                            };
+                        } else {
+                            currentCandle.high = Math.max(currentCandle.high, price);
+                            currentCandle.low = Math.min(currentCandle.low, price);
+                            currentCandle.close = price;
+                        }
+                        candlestickSeries.update(currentCandle);
+                    }
+
+                    if (paperTrading) {
+                        updatePortfolioConsole(paperTrading);
+                    }
+                }
+            };
+
+            socket.onclose = () => {
+                wsStatus.className = 'h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_#ef4444]';
+                wsStatusText.textContent = 'WS Offline';
+                wsStatusText.className = 'text-rose-400 uppercase font-semibold';
+                setTimeout(initWebSocket, 3000); // automatic reconnection
+            };
+
+            socket.onerror = (err) => {
+                console.error("WS error:", err);
+                socket.close();
+            };
+        }
+
+        // Toggle execution bot
+        autotradeToggle.addEventListener('change', async () => {
+            try {
+                const response = await fetch(`${apiBaseUrl}/api/v1/bot/toggle`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const result = await response.json();
+                updateAutotradeVisualState(result.active);
+            } catch (error) {
+                console.error("Error toggling bot:", error);
+                alert("Failed to communicate with bot toggle endpoint.");
+                autotradeToggle.checked = !autotradeToggle.checked;
+            }
+        });
+
+        // Trigger manual trades
+        async function postManualTrade(side) {
+            if (lastPrice <= 0) {
+                alert("Wait for initial price feed tick before trading.");
+                return;
+            }
+            try {
+                const response = await fetch(`${apiBaseUrl}/api/v1/trade/manual`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ side: side, price: lastPrice })
+                });
+                if (!response.ok) throw new Error('Order execution returned error response');
+                const result = await response.json();
+                updatePortfolioConsole(result.state);
+            } catch (error) {
+                console.error("Manual order failed:", error);
+                alert(`Manual execution error: ${error.message}`);
+            }
+        }
+
+        // Trade button listeners
+        btnBuy.addEventListener('click', () => postManualTrade('LONG'));
+        btnSell.addEventListener('click', () => postManualTrade('SHORT'));
+        btnClose.addEventListener('click', () => {
+            if (activePosition) {
+                const closeSide = activePosition.side === 'LONG' ? 'SHORT' : 'LONG';
+                postManualTrade(closeSide);
+            }
+        });
+
+        // Handle Timeframe toggles
+        const tfBtns = document.querySelectorAll('.tf-btn');
+        tfBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tf = btn.getAttribute('data-timeframe');
+                if (tf === selectedTimeframe) return;
+
+                tfBtns.forEach(b => {
+                    b.classList.remove('bg-indigo-500', 'text-white');
+                    b.classList.add('text-zinc-400');
+                });
+                btn.classList.add('bg-indigo-500', 'text-white');
+                btn.classList.remove('text-zinc-400');
+
+                selectedTimeframe = tf;
+                loadHistoricalCandles(tf);
+            });
+        });
+
+        // Initialization
+        loadHistoricalCandles(selectedTimeframe).then(() => {
+            initWebSocket();
+        });
+    </script>
+</body>
+</html>

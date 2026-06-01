@@ -1,0 +1,82 @@
+{
+  "feature_columns": [
+    "volume",
+    "spread_proxy_pct",
+    "body_size",
+    "upper_wick",
+    "lower_wick",
+    "candle_range",
+    "vol_ratio",
+    "buy_pressure",
+    "sell_pressure",
+    "ret_1m",
+    "ret_5m",
+    "ret_15m",
+    "ret_1h",
+    "vol_1h",
+    "vol_4h",
+    "exchange_netflow_btc",
+    "whale_accumulation_btc",
+    "miner_outflow_btc",
+    "netflow_zscore_7d",
+    "whale_acc_7d_chg",
+    "reserve_pct_chg_7d",
+    "cme_basis_pct",
+    "etf_net_inflow_usd_m",
+    "etf_flow_7d_sum",
+    "cme_basis_zscore_30d",
+    "btc_pressure_score",
+    "rsi_14",
+    "rsi_7",
+    "macd_hist",
+    "bb_width",
+    "bb_pct_b",
+    "vol_5m",
+    "vol_30m",
+    "vol_ratio_hr",
+    "ob_imbalance",
+    "ob_imb_ema5",
+    "ob_imb_ema20",
+    "vol_surprise",
+    "netflow_accel",
+    "whale_accel",
+    "basis_slope",
+    "etf_momentum",
+    "ret_diverge",
+    "ret_accel",
+    "hour_sin",
+    "hour_cos",
+    "dow_sin",
+    "dow_cos"
+  ],
+  "n_features": 48,
+  "horizons_minutes": [
+    5,
+    15,
+    60,
+    240,
+    1440
+  ],
+  "n_total": 507778,
+  "splits": {
+    "train": {
+      "start": 0,
+      "end": 406222,
+      "n": 406222
+    },
+    "val": {
+      "start": 406222,
+      "end": 457000,
+      "n": 50778
+    },
+    "test": {
+      "start": 457000,
+      "end": 507778,
+      "n": 50778
+    }
+  },
+  "index_start": "2025-05-27 00:07:00+00:00",
+  "index_end": "2026-05-18 14:37:00+00:00",
+  "train_end_ts": "2026-03-08 12:26:00+00:00",
+  "val_end_ts": "2026-04-13 00:33:00+00:00"
+}

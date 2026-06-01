@@ -1,0 +1,104 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+#  BTC Multi-Horizon Engine — Docker Compose
+#  Three services: redis · ingestor · api
+# ═══════════════════════════════════════════════════════════════════════════════
+
+version: "3.9"
+
+networks:
+  btc_net:
+    driver: bridge
+
+volumes:
+  redis_data:
+    driver: local
+  model_weights:
+    driver: local
+
+services:
+
+  # ── Redis: Low-latency hot-state store ─────────────────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: btc_redis
+    restart: unless-stopped
+    networks:
+      - btc_net
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --save 60 1
+      --loglevel notice
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # ── Ingestor: 1-min Binance → feature engineering → Redis ──────────────────
+  ingestor:
+    build:
+      context: .
+      dockerfile: Dockerfile.ingestor
+    container_name: btc_ingestor
+    restart: unless-stopped
+    networks:
+      - btc_net
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis          # override localhost → container name
+      REDIS_PORT: "6379"
+    volumes:
+      # Mount pre-computed scaler + feature meta (from Phase 2 training)
+      - ./data/features:/app/data/features:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── API: FastAPI prediction server ─────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: btc_api
+    restart: unless-stopped
+    networks:
+      - btc_net
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis          # override localhost → container name
+      REDIS_PORT: "6379"
+      REDIS_URL: "redis://redis:6379/0"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount trained model weights read-only
+      - ./models/weights:/app/models/weights:ro
+      - ./data/features:/app/data/features:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

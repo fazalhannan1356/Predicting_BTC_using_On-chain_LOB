@@ -1,0 +1,18 @@
+{
+  "horizon_minutes": 1440,
+  "engine": "GRU+Attention",
+  "n_features": 48,
+  "seq_len": 60,
+  "hidden": 256,
+  "n_layers": 3,
+  "n_heads": 8,
+  "val_mae": 0.017831725378483505,
+  "val_rmse": 0.02231988769750803,
+  "val_dir_acc": 43.10106865412674,
+  "best_epoch": 28,
+  "onnx_exported": true,
+  "model_path": "E:\\Internship\\May weeks 3(18-22)\\Predicting_BTC_using_On-chain_LOB\\models\\weights\\1440m_gru.pt",
+  "onnx_path": "E:\\Internship\\May weeks 3(18-22)\\Predicting_BTC_using_On-chain_LOB\\models\\weights\\1440m_gru.onnx",
+  "training_time_s": 7555.35830783844,
+  "device": "cuda"
+}

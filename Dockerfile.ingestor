@@ -1,0 +1,37 @@
+# ─── BTC Engine — Ingestor Service Dockerfile ─────────────────────────────────
+# Runs: Live 1-min Binance data ingestor → Redis writer
+# ─────────────────────────────────────────────────────────────────────────────
+FROM python:3.13-slim
+
+LABEL maintainer="BTC Multi-Horizon Engine"
+LABEL description="Continuous 1-min Binance ingestor — writes state tensor to Redis"
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install dependencies (no torch needed for ingestor)
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir \
+        ccxt==4.4.88 \
+        pandas==2.2.3 \
+        numpy==2.2.6 \
+        redis==5.2.1 \
+        httpx==0.28.1 \
+        python-dotenv==1.1.0 \
+        scikit-learn==1.6.1 \
+        pyarrow==20.0.0 \
+        aiohttp==3.11.18 \
+        yfinance
+
+COPY . .
+
+RUN mkdir -p data/features
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+CMD ["python", "-m", "ingestion.live_ingestor_service"]
