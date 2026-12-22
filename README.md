@@ -1,5 +1,7 @@
 # BTC Predictive Trading Engine — Phase 1 & 2
 
+[Open browser demo](https://fazal-hannan.netlify.app/btc-engine.html) · [Portfolio](https://fazal-hannan.netlify.app/)
+
 ## Browser demonstration
 
 A browser-native numerical inference companion that evaluates the original repository's exported 5, 15 and 60 minute LightGBM tree ensembles with 48 standardized input features. It does not ingest market data or reproduce the scaler, GRU, WebSocket or execution backend. No live forecasts or advice.
