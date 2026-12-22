@@ -1,5 +1,11 @@
 # BTC Predictive Trading Engine — Phase 1 & 2
 
+## Browser demonstration
+
+A browser-native numerical inference companion that evaluates the original repository's exported 5, 15 and 60 minute LightGBM tree ensembles with 48 standardized input features. It does not ingest market data or reproduce the scaler, GRU, WebSocket or execution backend. No live forecasts or advice.
+
+[Runnable browser source and instructions](docs/browser-demo/README.md).
+
 > **Mission**: Multi-horizon BTC price prediction engine built strictly on three data pillars:
 > **LOB/Tape · On-Chain metrics · Institutional tracking**
 >
